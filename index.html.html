@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cricket Auction – IPL-style (No Timer)</title>
+<style>
+  :root{ --bg:#0f172a; --card:#111827; --muted:#1f2937; --text:#e5e7eb; --accent:#22d3ee; --danger:#ef4444; --ok:#22c55e; }
+  *{box-sizing:border-box}
+  body{margin:0;background:linear-gradient(180deg,#0b1022,#0f172a);color:var(--text);font:14px/1.4 system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  header{padding:14px 18px;border-bottom:1px solid #1f2937;display:flex;gap:12px;align-items:center;justify-content:space-between}
+  h1{font-size:18px;margin:0}
+  .container{display:grid;grid-template-columns:360px 1fr;gap:16px;padding:16px}
+  .card{background:rgba(255,255,255,0.04);border:1px solid #1f2937;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,0.2)}
+  .card h2{margin:0 0 10px;font-size:16px}
+  .pad{padding:14px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .col{display:flex;flex-direction:column;gap:8px}
+  .btn{background:#111827;border:1px solid #253048;color:var(--text);padding:10px 12px;border-radius:10px;cursor:pointer;transition:.15s;white-space:nowrap}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(34,211,238,.15)}
+  .btn.accent{background:linear-gradient(90deg,#06b6d4,#22d3ee);color:#06202a;border-color:#0891b2}
+  .btn.ghost{background:transparent;border-color:#334155}
+  .btn.danger{border-color:#7f1d1d;color:#fecaca}
+  input,select{background:#0b1222;border:1px solid #253048;color:var(--text);padding:10px;border-radius:10px;outline:none}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:10px;border-bottom:1px solid #1f2937;text-align:left}
+  th{color:#a5b4fc;font-weight:600;background:#0b1222;position:sticky;top:0}
+  .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:1px solid #23304a}
+  .ok{color:#10b981}.warn{color:#f59e0b}.danger{color:#ef4444}
+  .grid{display:grid;gap:10px}
+  .grid.cols2{grid-template-columns:1fr 1fr}
+  .grid.cols3{grid-template-columns:repeat(3,1fr)}
+  img.portrait{width:100%;aspect-ratio:1/1.1;object-fit:cover;border-radius:12px;border:1px solid #223753;background:#0b1222}
+  .small{font-size:12px;color:#9ca3af}
+  .right{display:flex;justify-content:flex-end}
+  .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+  #error{display:none;background:#7f1d1d;color:#fecaca;padding:8px 12px;margin:0;border-bottom:1px solid #7f1d1d}
+</style>
+</head>
+<body>
+  <div id="error"></div>
+  <header>
+    <h1>🏏 Cricket Auction – IPL-style (No Timer)</h1>
+    <div class="row">
+      <button class="btn ghost" id="btnImport">Import Players (CSV)</button>
+      <button class="btn ghost" id="btnExport">Export Save</button>
+      <button class="btn danger" id="btnReset">Reset Auction</button>
+    </div>
+  </header>
+  <div class="container">
+    <section class="card pad" style="position:sticky; top:12px; height:fit-content">
+      <h2>🎤 Current Player</h2>
+      <div id="playerCard" class="grid">
+        <img id="pPhoto" class="portrait" src="" alt="player photo" onerror="this.src=''; this.style.background='#0b1222'">
+        <div class="col">
+          <div><span class="small">ID</span><div id="pId" class="mono">—</div></div>
+          <div><span class="small">Name</span><div id="pName">—</div></div>
+          <div class="grid cols2">
+            <div><span class="small">Role</span><div id="pRole">—</div></div>
+            <div><span class="small">Base</span><div id="pBase" class="mono">—</div></div>
+          </div>
+          <div class="grid cols2">
+            <div><span class="small">Batting Style</span><div id="pBatting">—</div></div>
+            <div><span class="small">Bowling</span><div id="pBowling">—</div></div>
+          </div>
+          <div class="grid cols2">
+            <div><span class="small">Bowling Style</span><div id="pBowlStyle">—</div></div>
+            <div><span class="small">Indoor Exp.</span><div id="pIndoor">—</div></div>
+          </div>
+          <div class="row">
+            <button class="btn" id="btnShuffle">🎲 Shuffle</button>
+            <label class="row" style="align-items:center;gap:8px">
+              <span class="small">Lock</span>
+              <input type="checkbox" id="lockToggle" />
+            </label>
+          </div>
+        </div>
+      </div>
+      <hr style="border:0;border-top:1px solid #23304a;margin:12px 0" />
+      <h2>💸 Place Bid</h2>
+      <div class="grid cols2">
+        <select id="teamSelect"></select>
+        <input id="bidInput" type="number" placeholder="Enter bid" />
+      </div>
+      <div class="grid cols2" style="margin-top:6px">
+        <button class="btn" id="btnBidTitans">Bid Titans</button>
+        <button class="btn" id="btnBidWarriors">Bid Warriors</button>
+        <button class="btn" id="btnBidGabrus">Bid Gabrus</button>
+        <button class="btn" id="btnBidDabangs">Bid Dabangs</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn accent" id="btnSell">✅ Sell to Team</button>
+        <button class="btn ghost" id="btnSkip">⏭️ Skip (Unsold)</button>
+      </div>
+      <div id="bidHelp" class="small" style="margin-top:8px"></div>
+      <div id="msg" class="small" style="margin-top:8px"></div>
+    </section>
+
+    <section class="grid" style="align-content:start">
+      <div class="card pad">
+        <h2>🧮 Teams & Budgets</h2>
+        <div class="small">Rule: keep ≥ 200 per remaining slot. Max Bid Now = Remaining − 200 × (Slots − 1).</div>
+        <table id="teamsTable">
+          <thead><tr><th>Team</th><th>Remaining</th><th>Bought</th><th>Slots Left</th><th>Max Bid Now</th><th>Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="card pad">
+        <h2>🗓️ Upcoming (random)</h2>
+        <div id="queue" class="grid cols3"></div>
+      </div>
+      <div class="card pad">
+        <h2>🧾 Recent Sales</h2>
+        <table id="salesTable">
+          <thead><tr><th>#</th><th>Player</th><th>Team</th><th>Price</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+<input id="fileInput" type="file" accept=".csv" hidden />
+
+<script>
+// ======= Error helper =======
+function showError(msg){ const el=document.getElementById('error'); el.textContent=msg; el.style.display='block'; setTimeout(()=>el.style.display='none', 5000); }
+
+// ======= Config =======
+const START_BUDGET = 10000;
+const SLOTS_REQUIRED = 12;
+const MIN_PER_SLOT = 200;
+const TEAMS = [
+  { id:1, name:"Desi Titans" },
+  { id:2, name:"Desi Warriors" },
+  { id:3, name:"Desi Gabrus" },
+  { id:4, name:"Desi Dabangs" }
+];
+
+// ======= State =======
+let players = [];   // {id,name,role,base,photo,battingStyle,bowling,bowlingStyle,indoorExp,status,soldPrice,team}
+let salesLog = [];  // recent sales
+let seed = Date.now() % 100000;
+let lockedPlayerId = null;
+
+// ======= Utilities =======
+const $ = sel => document.querySelector(sel);
+function save(){ localStorage.setItem('auction_state', JSON.stringify({players,salesLog,seed,lockedPlayerId})); }
+function load(){
+  const s = localStorage.getItem('auction_state');
+  if(!s) return false;
+  try{
+    const o = JSON.parse(s);
+    if(Array.isArray(o.players)) players = o.players; else return false;
+    salesLog = o.salesLog||[]; seed = o.seed||seed; lockedPlayerId = o.lockedPlayerId||null; return true;
+  }catch(e){ return false }
+}
+function fmt(n){ return n?.toLocaleString?.('en-IN') ?? n }
+function randKey(v){ const x = Math.sin((seed + v) * 12345.6789) * 1000000; return Math.abs(x % 1); }
+function shuffleUnsold(){ seed = (seed + 1) % 1000000; lockedPlayerId = null; save(); renderAll(); }
+
+function teamStats(teamName){
+  const spent = players.filter(p=>p.team===teamName).reduce((a,b)=>a+(b.soldPrice||0),0);
+  const bought = players.filter(p=>p.team===teamName).length;
+  const remaining = START_BUDGET - spent;
+  const slotsLeft = Math.max(0, SLOTS_REQUIRED - bought);
+  const maxBidNow = remaining - MIN_PER_SLOT * Math.max(0, slotsLeft - 1);
+  const statusOk = remaining >= MIN_PER_SLOT * slotsLeft;
+  return {spent,bought,remaining,slotsLeft,maxBidNow,statusOk};
+}
+
+function ensureValidBid(teamName, bid){
+  const { maxBidNow } = teamStats(teamName);
+  return bid>0 && bid <= maxBidNow;
+}
+
+function nextUnsold(){
+  if(lockedPlayerId){ return players.find(p=>p.id===lockedPlayerId) || null; }
+  const unsold = players.filter(p=>p.status!=="Sold");
+  if(!unsold.length) return null;
+  unsold.sort((a,b)=>randKey(a.id)-randKey(b.id));
+  return unsold[0]||null;
+}
+
+function queuePreview(k=6){
+  const unsold = players.filter(p=>p.status!=="Sold");
+  unsold.sort((a,b)=>randKey(a.id)-randKey(b.id));
+  return unsold.slice(0,k);
+}
+
+// ======= Render =======
+function renderTeams(){
+  const tb = $('#teamsTable tbody'); tb.innerHTML='';
+  TEAMS.forEach(t=>{
+    const st = teamStats(t.name);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${t.name}</td>
+      <td class="mono">${fmt(st.remaining)}</td>
+      <td>${st.bought}</td>
+      <td>${st.slotsLeft}</td>
+      <td class="mono">${fmt(Math.max(0, Math.floor(st.maxBidNow)))}</td>
+      <td>${st.statusOk?'<span class="chip ok">OK</span>':'<span class="chip warn">⚠ Check budget</span>'}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function renderCurrent(){
+  const p = nextUnsold();
+  const id = p?.id ?? '—';
+  $('#pId').textContent = id;
+  $('#pName').textContent = p?.name ?? '—';
+  $('#pRole').textContent = p?.role ?? '—';
+  $('#pBase').textContent = p? fmt(p.base) : '—';
+  $('#pBatting').textContent = p?.battingStyle ?? '—';
+  $('#pBowling').textContent = p?.bowling ?? '—';
+  $('#pBowlStyle').textContent = p?.bowlingStyle ?? '—';
+  $('#pIndoor').textContent = p?.indoorExp ?? '—';
+  $('#pPhoto').src = p?.photo || '';
+  $('#msg').textContent = p? '' : 'All players sold or none loaded.';
+  const teamName = $('#teamSelect').value;
+  if(p && teamName){
+    const st = teamStats(teamName);
+    $('#bidHelp').textContent = `For ${teamName}: Remaining ${fmt(st.remaining)} | Slots ${st.slotsLeft} | Max Bid Now ${fmt(Math.max(0,Math.floor(st.maxBidNow)))}`;
+  } else { $('#bidHelp').textContent=''; }
+}
+
+function renderQueue(){
+  const q = queuePreview(6);
+  const el = $('#queue'); el.innerHTML='';
+  q.forEach(p=>{
+    const card = document.createElement('div');
+    card.className = 'col card pad';
+    card.innerHTML = `<img class="portrait" src="${p.photo||''}" onerror="this.src='';this.style.background='#0b1222'">
+      <div class="mono small">#${p.id}</div>
+      <div>${p.name||'—'}</div>
+      <div class="small">${p.role||''} ${p.battingStyle? '· '+p.battingStyle : ''}</div>
+      <div class="small">Base: <span class="mono">${fmt(p.base)}</span></div>`;
+    el.appendChild(card);
+  });
+}
+
+function renderSales(){
+  const tb = $('#salesTable tbody'); tb.innerHTML='';
+  const last = salesLog.slice(-12).reverse();
+  last.forEach((s,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="small">${i+1}</td><td>${s.player}</td><td>${s.team}</td><td class="mono">${fmt(s.price)}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+function renderTeamSelect(){
+  const sel = $('#teamSelect'); sel.innerHTML='';
+  TEAMS.forEach(t=>{ const opt=document.createElement('option'); opt.value=t.name; opt.textContent=t.name; sel.appendChild(opt); });
+}
+
+function renderAll(){ renderTeams(); renderCurrent(); renderQueue(); renderSales(); }
+
+// ======= Actions =======
+function processSale(team){
+  const p = nextUnsold(); if(!p){ alert('No player ready.'); return; }
+  const bid = Number(document.getElementById('bidInput').value);
+  if(!team){ alert('Pick a team'); return; }
+  if(!(bid>0)){ alert('Enter a valid bid'); return; }
+  if(bid < Number(p.base||0)){ alert(`Bid must be at least base price (${p.base}).`); return; }
+  if(!ensureValidBid(team, bid)){ alert('Bid exceeds Max Bid Now considering ≥200 per remaining slot.'); return; }
+  // Commit sale
+  p.status='Sold'; p.soldPrice=bid; p.team=team; lockedPlayerId=null;
+  salesLog.push({player:p.name||`#${p.id}`, team, price:bid, ts:Date.now()});
+  document.getElementById('bidInput').value='';
+  save(); renderAll();
+}
+
+function wireEvents(){
+  $('#btnShuffle').addEventListener('click', ()=>{ if($('#lockToggle').checked){ lockedPlayerId = nextUnsold()?.id || null; } else shuffleUnsold(); });
+  $('#lockToggle').addEventListener('change', ()=>{ if($('#lockToggle').checked){ lockedPlayerId = nextUnsold()?.id || null; } else { lockedPlayerId=null; renderCurrent(); } save(); });
+  $('#teamSelect').addEventListener('change', ()=>renderCurrent());
+  $('#btnSell').addEventListener('click', ()=>{ const team = $('#teamSelect').value; processSale(team); });
+  $('#btnBidTitans').addEventListener('click', ()=>processSale('Desi Titans'));
+  $('#btnBidWarriors').addEventListener('click', ()=>processSale('Desi Warriors'));
+  $('#btnBidGabrus').addEventListener('click', ()=>processSale('Desi Gabrus'));
+  $('#btnBidDabangs').addEventListener('click', ()=>processSale('Desi Dabangs'));
+  $('#btnSkip').addEventListener('click', ()=>{ shuffleUnsold(); });
+  $('#btnExport').addEventListener('click', ()=>{
+    const blob = new Blob([JSON.stringify({players,salesLog}, null, 2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='auction-save.json'; a.click(); URL.revokeObjectURL(a.href);
+  });
+  $('#btnReset').addEventListener('click', ()=>{
+    if(!confirm('Reset auction? This clears sales & state but keeps the player list.')) return;
+    players.forEach(p=>{ p.status='Unsold'; p.soldPrice=null; p.team=null; });
+    salesLog=[]; lockedPlayerId=null; save(); renderAll();
+  });
+  $('#btnImport').addEventListener('click', ()=>$('#fileInput').click());
+  $('#fileInput').addEventListener('change', handleFile);
+}
+
+// Robust CSV parser (handles quoted commas/newlines)
+function parseCSV(text){
+  const rows=[]; let i=0, cur='', cell='', inQ=false; text=text.replace(/\r\n/g,'\n');
+  function pushCell(){ cur += cell; cell=''; }
+  function pushRow(){ pushCell(); rows.push(cur); cur=''; }
+  while(i<text.length){
+    const ch=text[i++];
+    if(inQ){
+      if(ch=='"'){ if(text[i]=='"'){ cell+='"'; i++; } else { inQ=false; } }
+      else { cell+=ch; }
+    }else{
+      if(ch=='"'){ inQ=true; }
+      else if(ch==','){ pushCell(); cur+=','; }
+      else if(ch=='\n'){ pushRow(); }
+      else { cell+=ch; }
+    }
+  }
+  pushRow();
+  return rows.filter(r=>r.trim().length>0).map(r=>r.split(','));
+}
+
+function handleFile(e){
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onerror = () => showError('Failed to read file. Try a different CSV.');
+  reader.onload = () => {
+    try{
+      const text = String(reader.result);
+      const arr = parseCSV(text);
+      const header = arr.shift().map(s=>s.trim().toLowerCase());
+      function val(row, name){ const ix=header.indexOf(name); return ix>-1 ? (row[ix]||'').trim() : ''; }
+      const parsed = arr.map((row,idx)=>{
+        const p = {
+          id: idx+1,
+          name: val(row,'player name') || val(row,'name'),
+          photo: val(row,'photo url'),
+          battingStyle: val(row,'batting style'),
+          bowling: val(row,'bowling'),
+          bowlingStyle: val(row,'bowling style'),
+          indoorExp: val(row,'indoor cricket experience') || val(row,'indoor experience'),
+          role: val(row,'role'),
+          base: Number(val(row,'base price')||0),
+          status: 'Unsold', soldPrice: null, team: null
+        };
+        return p;
+      }).filter(p=>p.name);
+      if(parsed.length===0){ showError('No players found. Check header names and that rows have Player Name.'); return; }
+      players = parsed; salesLog=[]; lockedPlayerId=null; save(); renderAll();
+    }catch(err){ console.error(err); showError('CSV parse error. Make sure columns match the template.'); }
+  };
+  reader.readAsText(f);
+}
+
+// Bootstrap
+function seedDemoPlayers(){
+  const names = ["A. Khan","B. Patel","C. Singh","D. Iyer","E. Verma","F. Nair","G. Das","H. Reddy","I. Malik","J. Roy","K. Joshi","L. Gill"];
+  players = names.map((n,i)=>({ id:i+1, name:n, role:["BAT","BWL","AR"][i%3], base: 100 + (i%5)*50, photo:'', battingStyle:['RHB','LHB'][i%2], bowling:i%2?'Yes':'No', bowlingStyle:['RMF','OB','LB'][i%3], indoorExp:(i%3? '2 yrs':'1 yr'), status:'Unsold', soldPrice:null, team:null }));
+}
+try{
+  if(!load()){ seedDemoPlayers(); }
+  renderTeamSelect();
+  wireEvents();
+  renderAll();
+}catch(err){
+  console.error(err);
+  showError('App failed to initialize. Try refreshing the page.');
+}
+</script>
+</body>
+</html>
